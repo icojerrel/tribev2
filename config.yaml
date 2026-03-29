@@ -1,0 +1,176 @@
+# TRIBE v2 Research Platform — DeerFlow Configuration
+# Based on DeerFlow config.example.yaml, customized for brain encoding research
+
+config_version: 2
+
+# ============================================================================
+# Models Configuration
+# ============================================================================
+# Configure the LLM that orchestrates TRIBE v2 experiments
+
+models:
+  # Claude for experiment orchestration (recommended)
+  - name: claude-sonnet-4
+    display_name: Claude Sonnet 4 (Research Agent)
+    use: langchain_anthropic:ChatAnthropic
+    model: claude-sonnet-4-20250514
+    api_key: $ANTHROPIC_API_KEY
+    max_tokens: 8192
+    supports_vision: true
+    when_thinking_enabled:
+      thinking:
+        type: enabled
+
+  # OpenAI fallback
+  # - name: gpt-4o
+  #   display_name: GPT-4o
+  #   use: langchain_openai:ChatOpenAI
+  #   model: gpt-4o
+  #   api_key: $OPENAI_API_KEY
+  #   max_tokens: 4096
+  #   supports_vision: true
+
+# ============================================================================
+# Tool Groups
+# ============================================================================
+
+tool_groups:
+  - name: web
+  - name: file:read
+  - name: file:write
+  - name: bash
+  - name: tribe  # TRIBE v2 specific tools
+
+# ============================================================================
+# Tools Configuration
+# ============================================================================
+
+tools:
+  # Web tools (for research paper lookup, etc.)
+  - name: web_search
+    group: web
+    use: deerflow.community.tavily.tools:web_search_tool
+    max_results: 5
+
+  - name: web_fetch
+    group: web
+    use: deerflow.community.jina_ai.tools:web_fetch_tool
+    timeout: 10
+
+  # File operations
+  - name: ls
+    group: file:read
+    use: deerflow.sandbox.tools:ls_tool
+
+  - name: read_file
+    group: file:read
+    use: deerflow.sandbox.tools:read_file_tool
+
+  - name: write_file
+    group: file:write
+    use: deerflow.sandbox.tools:write_file_tool
+
+  - name: str_replace
+    group: file:write
+    use: deerflow.sandbox.tools:str_replace_tool
+
+  # Bash execution (critical for running experiments)
+  - name: bash
+    group: bash
+    use: deerflow.sandbox.tools:bash_tool
+
+  # TRIBE v2 experiment tools
+  - name: run_tribe_experiment
+    group: tribe
+    use: deerflow.community.tribe.tools:run_tribe_experiment_tool
+
+  - name: check_experiment_status
+    group: tribe
+    use: deerflow.community.tribe.tools:check_experiment_status_tool
+
+  - name: get_experiment_results
+    group: tribe
+    use: deerflow.community.tribe.tools:get_experiment_results_tool
+
+  - name: modify_tribe_config
+    group: tribe
+    use: deerflow.community.tribe.tools:modify_tribe_config_tool
+
+# ============================================================================
+# Sandbox — Local execution for GPU access
+# ============================================================================
+
+sandbox:
+  use: deerflow.sandbox.local:LocalSandboxProvider
+
+# ============================================================================
+# Subagents Configuration
+# ============================================================================
+# The tribe-researcher subagent gets extra time for training runs
+
+subagents:
+  timeout_seconds: 1800  # 30 minutes default
+
+  agents:
+    general-purpose:
+      timeout_seconds: 1800
+    bash:
+      timeout_seconds: 600   # 10 minutes for quick commands
+    # tribe-researcher will use the default 30min timeout
+    # Individual experiments typically take 5-30 minutes
+
+# ============================================================================
+# Skills Configuration
+# ============================================================================
+
+skills:
+  # Skills directory relative to project root (contains tribe-autoresearch, etc.)
+  path: ../skills
+  container_path: /mnt/skills
+
+# ============================================================================
+# Title Generation
+# ============================================================================
+
+title:
+  enabled: true
+  max_words: 8
+  max_chars: 80
+  model_name: null
+
+# ============================================================================
+# Summarization
+# ============================================================================
+
+summarization:
+  enabled: true
+  model_name: null
+  trigger:
+    - type: tokens
+      value: 15564
+  keep:
+    type: messages
+    value: 15
+  trim_tokens_to_summarize: 15564
+
+# ============================================================================
+# Memory — Stores experiment history and learnings
+# ============================================================================
+
+memory:
+  enabled: true
+  storage_path: memory.json
+  debounce_seconds: 30
+  model_name: null
+  max_facts: 200           # More facts for experiment tracking
+  fact_confidence_threshold: 0.6
+  injection_enabled: true
+  max_injection_tokens: 3000
+
+# ============================================================================
+# Checkpointer — Persist state across restarts
+# ============================================================================
+
+checkpointer:
+  type: sqlite
+  connection_string: checkpoints.db

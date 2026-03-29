@@ -1,0 +1,56 @@
+# Dependencies
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Build outputs
+.next/
+dist/
+build/
+*.egg-info/
+
+# Environment
+.env
+.env.local
+.env.production
+
+# Data & Models (too large for git)
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+*.npy
+*.npz
+*.h5
+*.hdf5
+
+# Experiment logs
+run.log
+*.log
+
+# DeerFlow runtime
+.deer-flow/
+checkpoints.db
+memory.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Lock files (platform-specific)
+uv.lock
+pnpm-lock.yaml
+
+# Docker volumes
+tribe-data/
+tribe-cache/
+tribe-results/
