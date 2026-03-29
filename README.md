@@ -1,123 +1,144 @@
-<div align="center">
+# TRIBE v2 Research Platform
 
-# TRIBE v2
+An autonomous brain encoding research platform that combines three powerful open-source projects:
 
-**A Foundation Model of Vision, Audition, and Language for In-Silico Neuroscience**
+- **[TRIBE v2](https://github.com/facebookresearch/tribev2)** (Meta AI) — Deep multimodal brain encoding model predicting fMRI responses from video, audio, and text
+- **[DeerFlow](https://github.com/bytedance/deer-flow)** (ByteDance) — Super agent harness with sub-agents, memory, sandboxes, and extensible skills
+- **[AutoResearch](https://github.com/karpathy/autoresearch)** (Karpathy) — Autonomous AI experiment loop that optimizes model configurations overnight
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/facebookresearch/tribev2/blob/main/tribe_demo.ipynb)
-[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC%20BY--NC%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc/4.0/)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+## What It Does
 
-📄 [Paper](https://ai.meta.com/research/publications/a-foundation-model-of-vision-audition-and-language-for-in-silico-neuroscience/) ▶️ [Demo](https://aidemos.atmeta.com/tribev2/) | 🤗 [Weights](https://huggingface.co/facebook/tribev2)
+This platform lets an AI agent autonomously optimize TRIBE v2's brain encoding model. The agent:
 
-</div>
+1. Modifies hyperparameters and architecture choices in TRIBE v2's configuration
+2. Runs training experiments on GPU
+3. Evaluates results (val/pearson correlation with actual brain activity)
+4. Keeps improvements, discards regressions
+5. Repeats — running 100+ experiments overnight while you sleep
 
-TRIBE v2 is a deep multimodal brain encoding model that predicts fMRI brain responses to naturalistic stimuli (video, audio, text). It combines state-of-the-art feature extractors — [**LLaMA 3.2**](https://huggingface.co/meta-llama/Llama-3.2-3B) (text), [**V-JEPA2**](https://huggingface.co/facebook/vjepa2-vitg-fpc64-256) (video), and [**Wav2Vec-BERT**](https://huggingface.co/facebook/w2v-bert-2.0) (audio) — into a unified Transformer architecture that maps multimodal representations onto the cortical surface.
+All orchestrated through DeerFlow's agent framework with a web dashboard for monitoring.
 
-## Quick start
+## Architecture
 
-Load a pretrained model from HuggingFace and predict brain responses to a video:
-
-```python
-from tribev2 import TribeModel
-
-model = TribeModel.from_pretrained("facebook/tribev2", cache_folder="./cache")
-
-df = model.get_events_dataframe(video_path="path/to/video.mp4")
-preds, segments = model.predict(events=df)
-print(preds.shape)  # (n_timesteps, n_vertices)
+```
++---------------------------------------------------+
+|              TRIBE v2 Research Platform            |
++---------------+----------------+------------------+
+|   DeerFlow    |  AutoResearch  |   TRIBE v2       |
+|   Frontend    |  Engine        |   Core Model     |
+|   (Next.js)   |               |                  |
+|               | Experiment     | FmriEncoder      |
+|  Dashboard    | Loop:          | (Transformer)    |
+|  Monitoring   |  1. Modify cfg |                  |
+|  Skills UI    |  2. Train      | Video+Audio+Text |
+|               |  3. Evaluate   |    -> fMRI       |
+|               |  4. Keep/Disc  |                  |
++---------------+----------------+------------------+
+|        DeerFlow Backend (FastAPI + LangGraph)     |
+|        Sandbox | Sub-agents | Skills | Memory     |
++---------------------------------------------------+
 ```
 
-Predictions are for the "average" subject (see paper for details) and live on the **fsaverage5** cortical mesh (~20k vertices). You can also pass `text_path` or `audio_path` to `model.get_events_dataframe` — text is automatically converted to speech and transcribed to obtain word-level timings.
+## Quick Start
 
-For a full walkthrough with brain visualizations, see the [Colab demo notebook](https://colab.research.google.com/github/facebookresearch/tribev2/blob/main/tribe_demo.ipynb).
+### Prerequisites
 
-## Installation
+- Python 3.12+
+- Node.js 22+
+- NVIDIA GPU with CUDA 12.4+
+- Docker (optional, for containerized deployment)
 
-**Basic** (inference only):
-```bash
-pip install -e .
-```
-
-**With brain visualization**:
-```bash
-pip install -e ".[plotting]"
-```
-
-**With training dependencies** (PyTorch Lightning, W&B, etc.):
-```bash
-pip install -e ".[training]"
-```
-
-## Training a model from scratch
-
-### 1. Set environment variables
-
-Configure data/output paths and Slurm partition (or edit `tribev2/grids/defaults.py` directly):
+### Setup
 
 ```bash
-export DATAPATH="/path/to/studies"
-export SAVEPATH="/path/to/output"
-export SLURM_PARTITION="your_partition"
+# 1. Clone this repo
+git clone https://github.com/icojerrel/tribev2.git "TRIBE v2"
+cd "TRIBE v2"
+
+# 2. Install backend dependencies
+cd backend && uv sync && cd ..
+
+# 3. Install frontend dependencies
+cd frontend && pnpm install && cd ..
+
+# 4. Configure your LLM API key
+cp config.example.yaml config.yaml
+# Edit config.yaml and set your ANTHROPIC_API_KEY or OPENAI_API_KEY
+
+# 5. Set environment variables for TRIBE v2
+export DATAPATH=/path/to/fmri/data
+export SAVEPATH=/path/to/save/results
+
+# 6. Start the platform
+make dev
 ```
 
-### 2. Authenticate with HuggingFace
-
-The text encoder requires access to the gated [LLaMA 3.2-3B](https://huggingface.co/meta-llama/Llama-3.2-3B) model:
+### Docker Setup (GPU)
 
 ```bash
-huggingface-cli login
+# Set API keys
+export ANTHROPIC_API_KEY=your-key-here
+
+# Start all services
+cd docker && docker compose up -d
 ```
 
-Create a `read` [access token](https://huggingface.co/settings/tokens) and paste it when prompted.
+Open `http://localhost:2026` for the dashboard.
 
-### 3. Run training
+### Start AutoResearch
 
-**Local test run:**
-```bash
-python -m tribev2.grids.test_run
+In the DeerFlow chat interface, type:
+
+> Start a TRIBE v2 autoresearch session. Focus on learning rate optimization first.
+
+The agent will:
+- Create a git branch for the experiment session
+- Start running experiments autonomously
+- Log results to `results.tsv`
+- Keep optimizing until you stop it
+
+## Project Structure
+
+```
+TRIBE v2/
++-- core/tribev2/          # TRIBE v2 brain encoding model (Meta AI)
++-- backend/               # DeerFlow agent backend (FastAPI + LangGraph)
++-- frontend/              # DeerFlow web dashboard (Next.js)
++-- skills/public/
+|   +-- tribe-autoresearch/  # Autonomous experiment skill
+|   +-- tribe-visualize/     # Brain surface visualization
+|   +-- tribe-analyze/       # Results analysis + recommendations
++-- docker/                # Docker Compose with GPU support
++-- config.yaml            # Platform configuration
 ```
 
-**Grid search on Slurm:**
-```bash
-python -m tribev2.grids.run_cortical
-python -m tribev2.grids.run_subcortical
-```
+## Skills
 
-## Project structure
+### tribe-autoresearch
+Autonomous experiment loop. Modifies TRIBE v2 config, trains, evaluates, keeps/discards, repeats.
 
-```
-tribev2/
-├── main.py              # Experiment pipeline: Data, TribeExperiment
-├── model.py             # FmriEncoder: Transformer-based multimodal→fMRI model
-├── pl_module.py         # PyTorch Lightning training module
-├── demo_utils.py        # TribeModel and helpers for inference from text/audio/video
-├── eventstransforms.py  # Custom event transforms (word extraction, chunking, …)
-├── utils.py             # Multi-study loading, splitting, subject weighting
-├── utils_fmri.py        # Surface projection (MNI / fsaverage) and ROI analysis
-├── grids/
-│   ├── defaults.py      # Full default experiment configuration
-│   └── test_run.py      # Quick local test entry point
-├── plotting/            # Brain visualization (PyVista & Nilearn backends)
-└── studies/             # Dataset definitions (Algonauts2025, Lahner2024, …)
-```
+### tribe-visualize
+Renders prediction accuracy on fsaverage5 cortical surface maps. Supports comparison mode.
 
-## Contributing to open science
+### tribe-analyze
+Analyzes experiment history, detects plateaus, recommends next experiments.
 
-If you use this software, please share your results with the broader research community using the following citation:
+## Tunable Parameters
 
-```bibtex
-@article{dAscoli2026TribeV2,
-  title={A foundation model of vision, audition, and language for in-silico neuroscience},
-  author={d'Ascoli, St{\'e}phane and Rapin, J{\'e}r{\'e}my and Benchetrit, Yohann and Brookes, Teon and Begany, Katelyn and Raugel, Jos{\'e}phine and Banville, Hubert and King, Jean-R{\'e}mi},
-  year={2026}
-}
-```
+| Parameter | Current | Range |
+|-----------|---------|-------|
+| learning_rate | 1e-4 | 1e-5 - 1e-2 |
+| encoder_depth | 8 | 2-12 |
+| hidden_dim | 1152 | 512-2048 |
+| modality_dropout | 0.3 | 0.0-0.5 |
+| batch_size | 8 | 4-32 |
+| layers_to_use | [0.5, 0.75, 1.0] | subsets of [0-1.0] |
+| low_rank_head | 2048 | 512-4096 |
+| n_epochs | 15 | 3-20 |
 
 ## License
 
-This project is licensed under CC-BY-NC-4.0. See [LICENSE](LICENSE) for details.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for how to get involved.
+- TRIBE v2: CC-BY-NC-4.0
+- DeerFlow: MIT
+- AutoResearch: MIT
+- This integration: MIT

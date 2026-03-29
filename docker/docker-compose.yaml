@@ -1,0 +1,108 @@
+# TRIBE v2 Research Platform — Docker Compose
+# Based on DeerFlow with GPU-enabled TRIBE worker
+#
+# Usage: docker compose up
+#
+# Services:
+#   - nginx:        Reverse proxy (port 2026)
+#   - frontend:     Next.js dashboard (port 3000)
+#   - gateway:      FastAPI REST API (port 8001)
+#   - langgraph:    Agent runtime (port 2024)
+#   - tribe-worker: GPU training container
+
+version: "3.8"
+
+services:
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "${PORT:-2026}:2026"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - frontend
+      - gateway
+      - langgraph
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      target: prod
+    expose:
+      - "3000"
+    environment:
+      - NEXT_PUBLIC_LANGGRAPH_BASE_URL=/api/langgraph
+      - NEXT_PUBLIC_BACKEND_BASE_URL=
+      - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:-tribe-v2-secret}
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    expose:
+      - "8001"
+    command: uvicorn app.gateway.app:app --host 0.0.0.0 --port 8001 --workers 2
+    volumes:
+      - ../config.yaml:/app/backend/config.yaml:ro
+      - ../skills:/app/skills:ro
+      - tribe-data:/app/backend/.deer-flow
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - DEER_FLOW_CONFIG_PATH=/app/backend/config.yaml
+      - DEER_FLOW_HOME=/app/backend/.deer-flow
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - TAVILY_API_KEY=${TAVILY_API_KEY:-}
+    restart: unless-stopped
+
+  langgraph:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    expose:
+      - "2024"
+    command: langgraph dev --host 0.0.0.0 --port 2024 --no-reload
+    volumes:
+      - ../config.yaml:/app/backend/config.yaml:ro
+      - ../skills:/app/skills:ro
+      - tribe-data:/app/backend/.deer-flow
+    environment:
+      - DEER_FLOW_CONFIG_PATH=/app/backend/config.yaml
+      - DEER_FLOW_HOME=/app/backend/.deer-flow
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - TAVILY_API_KEY=${TAVILY_API_KEY:-}
+    restart: unless-stopped
+
+  tribe-worker:
+    build:
+      context: ..
+      dockerfile: docker/tribe-worker/Dockerfile
+    volumes:
+      - ../core:/app/core
+      - ../skills:/app/skills:ro
+      - tribe-data:/app/data
+      - tribe-cache:/app/cache
+      - tribe-results:/app/results
+    environment:
+      - DATAPATH=/app/data
+      - SAVEPATH=/app/results
+      - WANDB_API_KEY=${WANDB_API_KEY:-}
+      - WANDB_ENTITY=${WANDB_ENTITY:-}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    command: sleep infinity
+    restart: unless-stopped
+
+volumes:
+  tribe-data:
+  tribe-cache:
+  tribe-results:
