@@ -71,9 +71,17 @@ class ThreadDataMiddleware(AgentMiddleware[ThreadDataMiddlewareState]):
 
     @override
     def before_agent(self, state: ThreadDataMiddlewareState, runtime: Runtime) -> dict | None:
-        thread_id = runtime.context.get("thread_id")
+        context = runtime.context if runtime.context is not None else {}
+        thread_id = context.get("thread_id")
         if thread_id is None:
-            raise ValueError("Thread ID is required in the context")
+            # Fallback: try to get thread_id from config
+            config = getattr(runtime, "config", None)
+            if config:
+                thread_id = config.get("configurable", {}).get("thread_id")
+        if thread_id is None:
+            # Use a default thread_id rather than crashing
+            import uuid
+            thread_id = str(uuid.uuid4())
 
         if self._lazy_init:
             # Lazy initialization: only compute paths, don't create directories
