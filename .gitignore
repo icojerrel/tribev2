@@ -1,35 +1,68 @@
+# Dependencies
+node_modules/
+.venv/
 __pycache__/
 *.pyc
 *.pyo
-*.egg-info/
+
+# Build outputs
+.next/
 dist/
 build/
-*.egg
+*.egg-info/
 
-cache/
-*.data
-*.pkl
-
-.ipynb_checkpoints/
-*.mp3
-
-# Environment / secrets
+# Environment
 .env
-.venv/
-venv/
-env/
+.env.local
+.env.production
 
-# IDE
-.vscode/
-.idea/
+# Data & Models (too large for git)
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+*.npy
+*.npz
+*.h5
+*.hdf5
 
-# Training artifacts
-lightning_logs/
-wandb/
+# Experiment logs
+run.log
+*.log
 
-# Testing / type-checking
-.pytest_cache/
-.mypy_cache/
+# DeerFlow runtime
+.deer-flow/
+checkpoints.db
+memory.json
 
 # OS
 .DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Lock files (platform-specific)
+uv.lock
+pnpm-lock.yaml
+
+# Docker volumes
+tribe-data/
+tribe-cache/
+tribe-results/
+
+# TRIBE v2 specific
+cache/
+*.data
+*.pkl
+.ipynb_checkpoints/
+*.mp3
+lightning_logs/
+wandb/
+.pytest_cache/
+.mypy_cache/
+*.egg
